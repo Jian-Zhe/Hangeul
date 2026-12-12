@@ -28,6 +28,8 @@ export interface HangulSymbol {
 }
 
 export type VocabCategory =
+  | 'idol_live'           // 偶像直播 (Karina / Winter / aespa / Bubble / Weverse)
+  | 'gaming_live'         // 電競實況 (Faker / T1 / LoL / 直播聊天室)
   | 'daily_greeting'      // 問候與禮貌短句
   | 'daily_phrase'        // 生活高頻短句
   | 'travel_shopping'     // 旅遊・交通・購物
@@ -107,6 +109,7 @@ export type ActiveTab =
   | 'selector'
   | 'vocab_cards'
   | 'vocab_selector'
+  | 'typing'
   | 'quiz'
   | 'chart'
   | 'builder'

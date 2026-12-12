@@ -17,6 +17,7 @@ import { QuizView } from './components/QuizView';
 import { AlphabetTableView } from './components/AlphabetTableView';
 import { SyllableBuilder } from './components/SyllableBuilder';
 import { ProgressDashboard } from './components/ProgressDashboard';
+import { KoreanTypingView } from './components/KoreanTypingView';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('cards');
@@ -113,6 +114,12 @@ export default function App() {
             selectedVocabIds={selectedVocabIds}
             onChangeSelectedVocabIds={handleChangeSelectedVocabIds}
             onStartLearning={handleStartVocabLearning}
+            progress={progress}
+          />
+        )}
+
+        {activeTab === 'typing' && (
+          <KoreanTypingView
             progress={progress}
           />
         )}

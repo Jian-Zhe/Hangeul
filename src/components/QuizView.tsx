@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { VocabWord, UserProgress, QuizMode } from '../types';
 import { VOCAB_DATABASE, VOCAB_CATEGORY_META } from '../data/vocabData';
 import { soundFx } from '../utils/audio';
+import { decomposeHangulWord } from '../utils/hangulEngine';
 import confetti from 'canvas-confetti';
 import {
   Sparkles,
@@ -36,9 +37,12 @@ interface QuizQuestion {
   }[];
 }
 
+type QuizTopic = 'all' | 'idol_live' | 'gaming_live' | 'daily';
+
 export const QuizView: React.FC<QuizViewProps> = ({ progress, onUpdateProgress }) => {
   const [quizMode, setQuizMode] = useState<QuizMode>('meaning');
-  const [questionPoolSize, setQuestionPoolSize] = useState<number>(100); // 10, 25, 50, 100
+  const [quizTopic, setQuizTopic] = useState<QuizTopic>('all');
+  const [questionPoolSize, setQuestionPoolSize] = useState<number>(25); // 10, 25, 50, 100
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [selectedOptionIndex, setSelectedOptionIndex] = useState<number | null>(null);
   const [hasAnswered, setHasAnswered] = useState(false);
@@ -49,14 +53,28 @@ export const QuizView: React.FC<QuizViewProps> = ({ progress, onUpdateProgress }
   const [sessionHistory, setSessionHistory] = useState<{ word: VocabWord; isCorrect: boolean }[]>([]);
   const [currentRound, setCurrentRound] = useState(1);
 
-  // Generate randomized quiz questions from VOCAB_DATABASE without repeats in the round
-  const generateQuestions = useCallback((mode: QuizMode, count: number = questionPoolSize) => {
-    // Shuffle the full 100 vocab words
-    const shuffledVocab = [...VOCAB_DATABASE].sort(() => Math.random() - 0.5);
-    const targetSlice = shuffledVocab.slice(0, Math.min(count, VOCAB_DATABASE.length));
+  const filteredPool = useMemo(() => {
+    if (quizTopic === 'idol_live') {
+      return VOCAB_DATABASE.filter((w) => w.category === 'idol_live');
+    }
+    if (quizTopic === 'gaming_live') {
+      return VOCAB_DATABASE.filter((w) => w.category === 'gaming_live');
+    }
+    if (quizTopic === 'daily') {
+      return VOCAB_DATABASE.filter(
+        (w) => w.category === 'daily_greeting' || w.category === 'daily_phrase' || w.category === 'food_dining' || w.category === 'travel_shopping'
+      );
+    }
+    return VOCAB_DATABASE;
+  }, [quizTopic]);
+
+  // Generate randomized quiz questions without repeats in the round
+  const generateQuestions = useCallback((mode: QuizMode, count: number = questionPoolSize, pool: VocabWord[] = filteredPool) => {
+    const activePool = pool.length >= 4 ? pool : VOCAB_DATABASE;
+    const shuffledVocab = [...activePool].sort(() => Math.random() - 0.5);
+    const targetSlice = shuffledVocab.slice(0, Math.min(count, activePool.length));
 
     const questions: QuizQuestion[] = targetSlice.map((targetWord) => {
-      // Pick 3 distractors from the rest of the 100-word database
       const distractors = VOCAB_DATABASE.filter((w) => w.id !== targetWord.id)
         .sort(() => Math.random() - 0.5)
         .slice(0, 3);
@@ -90,11 +108,11 @@ export const QuizView: React.FC<QuizViewProps> = ({ progress, onUpdateProgress }
     setQuizFinished(false);
     setShowHint(false);
     setSessionHistory([]);
-  }, [questionPoolSize]);
+  }, [questionPoolSize, filteredPool]);
 
   useEffect(() => {
-    generateQuestions(quizMode, questionPoolSize);
-  }, [quizMode, questionPoolSize, generateQuestions]);
+    generateQuestions(quizMode, questionPoolSize, filteredPool);
+  }, [quizMode, questionPoolSize, filteredPool, generateQuestions]);
 
   const currentQ = quizQuestions[currentQuestionIndex];
 
@@ -170,7 +188,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ progress, onUpdateProgress }
                 score,
                 total: totalQ,
               },
-              ...prev.quizStats.history.slice(0, 19),
+              ...(prev.quizStats.history || []).slice(0, 19),
             ],
           },
         };
@@ -195,65 +213,92 @@ export const QuizView: React.FC<QuizViewProps> = ({ progress, onUpdateProgress }
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-4 sm:py-6 space-y-4 sm:space-y-6">
-      {/* Quiz Mode & Question Count Selector Bar */}
-      <div className="bg-white rounded-2xl p-3.5 sm:p-4 border border-stone-200 shadow-xs flex flex-col md:flex-row items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Brain className="w-5 h-5 text-rose-500 shrink-0" />
-          <div className="text-left">
-            <h2 className="font-bold text-stone-900 text-sm sm:text-base">
-              認字測驗 (總共 100 題・隨機不重複)
-            </h2>
-            <div className="text-[11px] text-stone-500">
-              第 {currentRound} 輪・共 {VOCAB_DATABASE.length} 個生活台華諧音高頻字
+      {/* Quiz Mode, Topic & Question Count Selector Bar */}
+      <div className="bg-white rounded-2xl p-3.5 sm:p-4 border border-stone-200 shadow-xs space-y-3">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Brain className="w-5 h-5 text-rose-500 shrink-0" />
+            <div className="text-left">
+              <h2 className="font-bold text-stone-900 text-sm sm:text-base">
+                韓語聽力與認字測驗 ({VOCAB_DATABASE.length.toLocaleString()} 詞庫・隨機不重複)
+              </h2>
+              <div className="text-[11px] text-stone-500">
+                第 {currentRound} 輪 · 題池 {filteredPool.length.toLocaleString()} 詞 · 支援聽音測驗練習直播反應
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap justify-end w-full md:w-auto">
+            {/* Question Count Pills */}
+            <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-xl text-xs font-semibold">
+              {[10, 25, 50, 100].map((count) => (
+                <button
+                  key={count}
+                  onClick={() => {
+                    setQuestionPoolSize(count);
+                    generateQuestions(quizMode, count, filteredPool);
+                  }}
+                  className={`px-2.5 py-1 rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                    questionPoolSize === count
+                      ? 'bg-indigo-600 text-white shadow-xs font-bold'
+                      : 'text-stone-600 hover:text-stone-900'
+                  }`}
+                >
+                  {count}題
+                </button>
+              ))}
+            </div>
+
+            {/* Mode Switch */}
+            <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-xl">
+              <button
+                onClick={() => setQuizMode('meaning')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                  quizMode === 'meaning'
+                    ? 'bg-white text-stone-900 shadow-xs'
+                    : 'text-stone-600 hover:text-stone-900'
+                }`}
+              >
+                認字
+              </button>
+              <button
+                onClick={() => setQuizMode('listening')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
+                  quizMode === 'listening'
+                    ? 'bg-white text-stone-900 shadow-xs'
+                    : 'text-stone-600 hover:text-stone-900'
+                }`}
+              >
+                <Headphones className="w-3.5 h-3.5" />
+                <span>聽音</span>
+              </button>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap justify-end w-full md:w-auto">
-          {/* Question Count Pills */}
-          <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-xl text-xs font-semibold">
-            {[10, 25, 50, 100].map((count) => (
-              <button
-                key={count}
-                onClick={() => {
-                  setQuestionPoolSize(count);
-                  generateQuestions(quizMode, count);
-                }}
-                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                  questionPoolSize === count
-                    ? 'bg-indigo-600 text-white shadow-xs font-bold'
-                    : 'text-stone-600 hover:text-stone-900'
-                }`}
-              >
-                {count === 100 ? '100題全套' : `${count}題`}
-              </button>
-            ))}
-          </div>
-
-          {/* Mode Switch */}
-          <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-xl">
+        {/* Topic Pool Selector */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-stone-100">
+          <span className="text-[11px] font-semibold text-stone-500 mr-1">測驗範圍：</span>
+          {(
+            [
+              { id: 'all', label: `全部 ${VOCAB_DATABASE.length.toLocaleString()} 詞` },
+              { id: 'idol_live', label: '偶像直播 (Karina/Winter)' },
+              { id: 'gaming_live', label: '電競實況 (Faker/T1)' },
+              { id: 'daily', label: '生活對話・美食旅遊' },
+            ] as { id: QuizTopic; label: string }[]
+          ).map((t) => (
             <button
-              onClick={() => setQuizMode('meaning')}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                quizMode === 'meaning'
-                  ? 'bg-white text-stone-900 shadow-xs'
-                  : 'text-stone-600 hover:text-stone-900'
+              key={t.id}
+              onClick={() => setQuizTopic(t.id)}
+              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                quizTopic === t.id
+                  ? 'bg-stone-900 text-white'
+                  : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
               }`}
             >
-              🔤 認字
+              {t.label}
             </button>
-            <button
-              onClick={() => setQuizMode('listening')}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer ${
-                quizMode === 'listening'
-                  ? 'bg-white text-stone-900 shadow-xs'
-                  : 'text-stone-600 hover:text-stone-900'
-              }`}
-            >
-              <Headphones className="w-3.5 h-3.5" />
-              <span>聽音</span>
-            </button>
-          </div>
+          ))}
         </div>
       </div>
 
@@ -412,32 +457,47 @@ export const QuizView: React.FC<QuizViewProps> = ({ progress, onUpdateProgress }
                   <span className="font-bold text-amber-400">💡 推敲原理：</span> {currentQ.word.cognateClue}
                 </div>
 
-                {/* Syllable Component Breakdown */}
-                <div className="space-y-1.5">
-                  <div className="text-[11px] font-semibold text-stone-400 uppercase tracking-wide">
-                    🧩 字母拆解拼讀：
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {currentQ.word.syllablesBreakdown.map((s, sIdx) => (
-                      <div
-                        key={sIdx}
-                        className="bg-stone-800 px-3 py-2 rounded-xl border border-stone-700 flex items-center gap-1.5 sm:gap-2 text-xs"
-                      >
-                        <span className="text-base font-black text-white">{s.syllable}</span>
-                        <span className="text-stone-400">=</span>
-                        <span className="text-emerald-300 font-bold">{s.consonant} ({s.consonantZhuyin})</span>
-                        <span className="text-stone-400">+</span>
-                        <span className="text-sky-300 font-bold">{s.vowel} ({s.vowelZhuyin})</span>
-                        {s.batchim && (
-                          <>
-                            <span className="text-stone-400">+</span>
-                            <span className="text-amber-300 font-bold">尾音 {s.batchim} ({s.batchimZhuyin})</span>
-                          </>
-                        )}
+                {/* Syllable Component Breakdown (computed dynamically if omitted) */}
+                {(() => {
+                  const breakdown =
+                    currentQ.word.syllablesBreakdown && currentQ.word.syllablesBreakdown.length > 0
+                      ? currentQ.word.syllablesBreakdown
+                      : decomposeHangulWord(currentQ.word.hangul);
+                  if (!breakdown.length) return null;
+                  return (
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-semibold text-stone-400 uppercase tracking-wide">
+                        字母拆解拼讀：
                       </div>
-                    ))}
-                  </div>
-                </div>
+                      <div className="flex flex-wrap gap-2">
+                        {breakdown.map((s, sIdx) => (
+                          <div
+                            key={sIdx}
+                            className="bg-stone-800 px-3 py-2 rounded-xl border border-stone-700 flex items-center gap-1.5 sm:gap-2 text-xs"
+                          >
+                            <span className="text-base font-black text-white">{s.syllable}</span>
+                            <span className="text-stone-400">=</span>
+                            <span className="text-emerald-300 font-bold">
+                              {s.consonant}{s.consonantZhuyin ? ` (${s.consonantZhuyin})` : ''}
+                            </span>
+                            <span className="text-stone-400">+</span>
+                            <span className="text-sky-300 font-bold">
+                              {s.vowel}{s.vowelZhuyin ? ` (${s.vowelZhuyin})` : ''}
+                            </span>
+                            {s.batchim && (
+                              <>
+                                <span className="text-stone-400">+</span>
+                                <span className="text-amber-300 font-bold">
+                                  尾音 {s.batchim}{s.batchimZhuyin ? ` (${s.batchimZhuyin})` : ''}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Example sentence if available */}
                 {currentQ.word.exampleSentence && (

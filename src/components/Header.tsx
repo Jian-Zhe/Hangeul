@@ -11,8 +11,10 @@ import {
   Menu,
   X,
   ChevronRight,
+  Keyboard,
 } from 'lucide-react';
 import { HANGUL_SYMBOLS } from '../data/hangulData';
+import { VOCAB_DATABASE } from '../data/vocabData';
 
 interface HeaderProps {
   activeTab: ActiveTab;
@@ -42,51 +44,57 @@ export const Header: React.FC<HeaderProps> = ({
   const navItems: { id: ActiveTab; label: string; icon: React.ReactNode; desc: string; badge?: string }[] = [
     {
       id: 'cards',
-      label: '符號背誦',
+      label: '符號卡',
       desc: '滑動字卡・台語諧音速記',
       icon: <Layers className="w-5 h-5 sm:w-4 sm:h-4" />,
-      badge: `${selectedCount} 個`,
+      badge: `${selectedCount}`,
     },
     {
       id: 'selector',
-      label: '挑選符號',
+      label: '選符號',
       desc: '勾選要背誦的字母與收音',
       icon: <CheckSquare className="w-5 h-5 sm:w-4 sm:h-4" />,
     },
     {
       id: 'vocab_cards',
-      label: '單字背誦',
-      desc: '200句常用日常用語卡片',
+      label: '單字卡',
+      desc: `${VOCAB_DATABASE.length.toLocaleString()}個常用與直播單字卡`,
       icon: <BookOpen className="w-5 h-5 sm:w-4 sm:h-4" />,
-      badge: `${selectedVocabCount} 詞`,
+      badge: `${selectedVocabCount}`,
     },
     {
       id: 'vocab_selector',
-      label: '挑選單字',
-      desc: '分類挑選 200 個常用日常句',
+      label: '選單字',
+      desc: `從 ${VOCAB_DATABASE.length.toLocaleString()} 詞庫挑選背誦`,
       icon: <CheckSquare className="w-5 h-5 sm:w-4 sm:h-4 text-rose-500" />,
+    },
+    {
+      id: 'typing',
+      label: '韓文打字',
+      desc: '兩段式鍵盤練習・偶像電競直播留言',
+      icon: <Keyboard className="w-5 h-5 sm:w-4 sm:h-4 text-indigo-500" />,
     },
     {
       id: 'quiz',
       label: '認字測驗',
-      desc: '100題不重複隨機測驗',
+      desc: '聽音與詞義隨機測驗',
       icon: <Sparkles className="w-5 h-5 sm:w-4 sm:h-4" />,
     },
     {
       id: 'chart',
-      label: '40音總表',
+      label: '字母總表',
       desc: '完整母音子音終聲發音對照',
       icon: <Grid className="w-5 h-5 sm:w-4 sm:h-4" />,
     },
     {
       id: 'builder',
-      label: '拼字實驗室',
+      label: '拼字',
       desc: '子音母音拼組與即時發音',
       icon: <BookOpen className="w-5 h-5 sm:w-4 sm:h-4" />,
     },
     {
       id: 'stats',
-      label: '學習進度',
+      label: '進度',
       desc: '熟練度與答題記錄',
       icon: <BarChart2 className="w-5 h-5 sm:w-4 sm:h-4" />,
       badge: `${masteryPercent}%`,
@@ -153,14 +161,13 @@ export const Header: React.FC<HeaderProps> = ({
                 </span>
               </button>
 
-              {/* Quick Mastery Pill */}
+              {/* Quick Mastery Button */}
               <button
                 id="header-mastery-pill"
                 onClick={() => handleSelectTab('stats')}
-                className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-200 text-emerald-800 text-[11px] sm:text-xs font-semibold transition-all shadow-2xs cursor-pointer"
+                className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-200 text-emerald-800 text-[11px] sm:text-xs font-semibold transition-all shadow-2xs whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span>{masteredCount}/40 ({masteryPercent}%)</span>
+                <span>符號 {masteredCount}/{HANGUL_SYMBOLS.length} ({masteryPercent}%)</span>
               </button>
             </div>
           </div>
@@ -291,8 +298,8 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Drawer Footer Status */}
         <div className="p-4 border-t border-stone-200 bg-stone-50/80 space-y-2">
           <div className="flex items-center justify-between text-xs">
-            <span className="text-stone-500">40音熟練度</span>
-            <span className="font-bold text-emerald-700">{masteredCount} / 40 ({masteryPercent}%)</span>
+            <span className="text-stone-500">字母與終聲熟練度</span>
+            <span className="font-bold text-emerald-700">{masteredCount} / {HANGUL_SYMBOLS.length} ({masteryPercent}%)</span>
           </div>
           <div className="w-full bg-stone-200 h-1.5 rounded-full overflow-hidden">
             <div

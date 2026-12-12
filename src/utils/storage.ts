@@ -49,16 +49,15 @@ export function initializeProgress(): UserProgress {
       }
     });
 
-    // Ensure all vocab words have an entry
-    VOCAB_DATABASE.forEach((w) => {
-      if (!current.vocabMastery![w.id]) {
-        current.vocabMastery![w.id] = {
-          status: 'unlearned',
-          correctCount: 0,
-          wrongCount: 0,
-        };
+    // Only keep non-default vocabMastery records to avoid bloating localStorage with 5,000 empty entries
+    if (current.vocabMastery) {
+      for (const key of Object.keys(current.vocabMastery)) {
+        const entry = current.vocabMastery[key];
+        if (entry && entry.status === 'unlearned' && !entry.correctCount && !entry.wrongCount && !entry.isFavorite) {
+          delete current.vocabMastery[key];
+        }
       }
-    });
+    }
 
     return current;
   } catch (e) {
@@ -101,7 +100,7 @@ export function saveSelectedSymbolIds(ids: string[]) {
 }
 
 export function getSelectedVocabIds(): string[] {
-  if (typeof window === 'undefined') return VOCAB_DATABASE.map((w) => w.id);
+  if (typeof window === 'undefined') return VOCAB_DATABASE.slice(0, 120).map((w) => w.id);
   try {
     const raw = localStorage.getItem(SELECTED_VOCAB_KEY);
     if (raw) {
@@ -111,8 +110,11 @@ export function getSelectedVocabIds(): string[] {
   } catch {
     // Ignore
   }
-  // Default to first 45 essential greetings and daily phrases
-  return VOCAB_DATABASE.filter((w) => w.category === 'daily_greeting' || w.category === 'daily_phrase').map((w) => w.id);
+  // Default starter deck: Idol live + Gaming live highlights + Daily greetings (~150 cards)
+  const idol = VOCAB_DATABASE.filter((w) => w.category === 'idol_live').slice(0, 60);
+  const gaming = VOCAB_DATABASE.filter((w) => w.category === 'gaming_live').slice(0, 60);
+  const greetings = VOCAB_DATABASE.filter((w) => w.category === 'daily_greeting').slice(0, 30);
+  return [...idol, ...gaming, ...greetings].map((w) => w.id);
 }
 
 export function saveSelectedVocabIds(ids: string[]) {

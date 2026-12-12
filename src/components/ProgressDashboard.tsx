@@ -285,6 +285,42 @@ export const ProgressDashboard: React.FC<ProgressDashboardProps> = ({
         </div>
       </div>
 
+      {/* 5,000 Vocab & Livestream Progress */}
+      <div className="bg-white rounded-2xl p-6 border border-stone-200 shadow-xs space-y-4">
+        <h3 className="text-base font-bold text-stone-900 flex items-center gap-2">
+          <BookOpen className="w-4 h-4 text-rose-600" />
+          <span>直播與 {totalVocab.toLocaleString()} 常用詞彙掌握進度</span>
+        </h3>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {[
+            { label: '偶像直播 (Karina / Winter)', cats: ['idol_live'], bar: 'bg-fuchsia-500', text: 'text-fuchsia-800' },
+            { label: '電競實況 (Faker / T1 / LoL)', cats: ['gaming_live'], bar: 'bg-cyan-500', text: 'text-cyan-800' },
+            { label: '日常會話與TOPIK延世詞庫', cats: ['daily_greeting', 'daily_phrase', 'travel_shopping', 'food_dining', 'taiwanese_cognate', 'mandarin_cognate', 'loanword', 'core_verb_adj', 'daily_basic'], bar: 'bg-rose-500', text: 'text-rose-800' },
+          ].map((group) => {
+            const list = VOCAB_DATABASE.filter((w) => group.cats.includes(w.category));
+            const mastered = list.filter((w) => progress.vocabMastery?.[w.id]?.status === 'mastered').length;
+            const pct = list.length > 0 ? Math.round((mastered / list.length) * 100) : 0;
+            return (
+              <div key={group.label} className="bg-stone-50 p-4 rounded-xl border border-stone-200/80 space-y-2">
+                <div className="flex items-center justify-between text-xs font-bold gap-2">
+                  <span className={group.text}>{group.label}</span>
+                  <span className="tabular-nums shrink-0">
+                    {mastered} / {list.length} ({pct}%)
+                  </span>
+                </div>
+                <div className="w-full bg-stone-200 h-2 rounded-full overflow-hidden">
+                  <div
+                    className={`${group.bar} h-full transition-all duration-500`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {/* 58-Symbol Visual Mastery Matrix */}
       <div className="bg-white rounded-2xl p-6 border border-stone-200 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">

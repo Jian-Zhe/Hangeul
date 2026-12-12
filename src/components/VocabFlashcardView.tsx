@@ -19,6 +19,7 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { soundFx } from '../utils/audio';
+import { decomposeHangulWord } from '../utils/hangulEngine';
 
 interface VocabFlashcardViewProps {
   selectedVocabIds: string[];
@@ -41,9 +42,10 @@ export const VocabFlashcardView: React.FC<VocabFlashcardViewProps> = ({
   onUpdateProgress,
   onGoToSelector,
 }) => {
-  // Filter selected vocabulary items
-  const activeList = VOCAB_DATABASE.filter((w) => selectedVocabIds.includes(w.id));
-  const initialPool = activeList.length > 0 ? activeList : VOCAB_DATABASE;
+  // O(1) filtering across 5,000+ vocabulary items
+  const selectedSet = new Set(selectedVocabIds);
+  const activeList = VOCAB_DATABASE.filter((w) => selectedSet.has(w.id));
+  const initialPool = activeList.length > 0 ? activeList : VOCAB_DATABASE.slice(0, 150);
 
   // Deck state
   const [activeCards, setActiveCards] = useState<VocabWord[]>(initialPool);
@@ -665,19 +667,26 @@ export const VocabFlashcardView: React.FC<VocabFlashcardViewProps> = ({
                   </div>
                 </div>
 
-                {/* Syllables breakdown if present */}
-                {currentCard.syllablesBreakdown && currentCard.syllablesBreakdown.length > 0 && (
-                  <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
-                    {currentCard.syllablesBreakdown.map((syl, idx) => (
-                      <span
-                        key={idx}
-                        className="px-2 py-0.5 rounded-lg bg-stone-100 text-stone-700 font-mono text-xs border border-stone-200"
-                      >
-                        {syl.syllable} ({syl.consonant}+{syl.vowel}{syl.batchim ? `+${syl.batchim}` : ''})
-                      </span>
-                    ))}
-                  </div>
-                )}
+                {/* Syllables breakdown (computed dynamically if omitted in compact dataset) */}
+                {(() => {
+                  const breakdown =
+                    currentCard.syllablesBreakdown && currentCard.syllablesBreakdown.length > 0
+                      ? currentCard.syllablesBreakdown
+                      : decomposeHangulWord(currentCard.hangul);
+                  if (!breakdown.length) return null;
+                  return (
+                    <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+                      {breakdown.map((syl, idx) => (
+                        <span
+                          key={idx}
+                          className="px-2 py-0.5 rounded-lg bg-stone-100 text-stone-700 font-mono text-xs border border-stone-200"
+                        >
+                          {syl.syllable} ({syl.consonant}+{syl.vowel}{syl.batchim ? `+${syl.batchim}` : ''})
+                        </span>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </div>
